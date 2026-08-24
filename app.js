@@ -1047,6 +1047,7 @@ function parseGemOutput(text, mode) {
 
   let nomorPo = null, tanggalPo = null, namaClient = null, alamatClient = null;
   let entitas = null, diskon = null;
+  let jenisSurat = null, tanggalSurat = null, romawiSurat = null, nomorUrutSurat = null, keterangan = null;
   let itemStartIndex = -1;
 
   for (let i = 0; i < rawLines.length; i++) {
@@ -1063,6 +1064,16 @@ function parseGemOutput(text, mode) {
       entitas = line.substring(line.indexOf(':') + 1).trim();
     } else if (/^DISKON\s*:/i.test(line)) {
       diskon = line.substring(line.indexOf(':') + 1).trim();
+    } else if (/^JENIS_SURAT\s*:/i.test(line)) {
+      jenisSurat = line.substring(line.indexOf(':') + 1).trim();
+    } else if (/^TANGGAL_SURAT\s*:/i.test(line)) {
+      tanggalSurat = line.substring(line.indexOf(':') + 1).trim();
+    } else if (/^ROMAWI_SURAT\s*:/i.test(line)) {
+      romawiSurat = line.substring(line.indexOf(':') + 1).trim();
+    } else if (/^NOMOR_URUT_SURAT\s*:/i.test(line)) {
+      nomorUrutSurat = line.substring(line.indexOf(':') + 1).trim();
+    } else if (/^KETERANGAN\s*:/i.test(line)) {
+      keterangan = line.substring(line.indexOf(':') + 1).trim();
     } else if (/^ITEM\s*:/i.test(line)) {
       itemStartIndex = i;
       break;
@@ -1099,26 +1110,43 @@ function parseGemOutput(text, mode) {
     alamatClient: mode.gemMode === 'invoice' ? (alamatClient !== null ? alamatClient : '-') : null,
     entitas,
     diskon,
+    jenisSurat,
+    tanggalSurat,
+    romawiSurat,
+    nomorUrutSurat,
+    keterangan,
     items,
   };
 }
 
 function applyParsedDataToForm(parsed, mode) {
-  // 1) ENTITAS dulu, SEBELUM field lain — karena switch entitas bisa
-  // mengubah default2 lain (judul, nomor otomatis, dst lewat applyModeToUI).
-  // Tetap bisa diubah manual lewat dropdown kapan pun setelah ini.
+  // 1) ENTITAS & JENIS_SURAT dulu, SEBELUM field lain — karena switch ini
+  // bisa mengubah default2 lain (judul, nomor otomatis, dst lewat
+  // applyModeToUI). Tetap bisa diubah manual lewat dropdown kapan pun
+  // setelah ini, ini cuma nentuin nilai AWALnya aja.
   let activeMode = mode;
+  const selEntitas = document.getElementById('selEntitas');
+  const selJenis = document.getElementById('selJenis');
+  let modeChanged = false;
+
   if (parsed.entitas) {
     const detected = parsed.entitas.trim().toUpperCase();
-    if (detected === 'PT' || detected === 'CV') {
-      const target = detected.toLowerCase();
-      const selEntitas = document.getElementById('selEntitas');
-      if (selEntitas.value !== target) {
-        selEntitas.value = target;
-        applyModeToUI(); // refresh judul/label/nomor-otomatis/default PPN sesuai entitas baru
-        activeMode = getMode();
-      }
+    if ((detected === 'PT' || detected === 'CV') && selEntitas.value !== detected.toLowerCase()) {
+      selEntitas.value = detected.toLowerCase();
+      modeChanged = true;
     }
+  }
+  if (parsed.jenisSurat) {
+    const detected = parsed.jenisSurat.trim().toUpperCase();
+    const target = detected === 'PENAWARAN' ? 'penawaran' : detected === 'INVOICE' ? 'invoice' : null;
+    if (target && selJenis.value !== target) {
+      selJenis.value = target;
+      modeChanged = true;
+    }
+  }
+  if (modeChanged) {
+    applyModeToUI(); // refresh judul/label/nomor-otomatis/default PPN sesuai mode baru
+    activeMode = getMode();
   }
 
   document.getElementById('namaClient').value = parsed.namaClient;
@@ -1152,6 +1180,61 @@ function applyParsedDataToForm(parsed, mode) {
   } else {
     diskonTypeEl.value = 'nominal';
     diskonEl.value = '0';
+  }
+
+  // 3) TANGGAL_SURAT — tanggal dokumen kita sendiri (bukan TANGGAL_PO).
+  const tanggalSuratRaw = (parsed.tanggalSurat || '').trim();
+  if (tanggalSuratRaw && tanggalSuratRaw !== '-' && /^\d{4}-\d{2}-\d{2}$/.test(tanggalSuratRaw)) {
+    document.getElementById('tanggal').value = tanggalSuratRaw;
+  }
+
+  // 4) NOMOR_URUT_SURAT & ROMAWI_SURAT — override manual dari instruksi
+  // bos. Kalau salah satu/dua-duanya disebut eksplisit, hasil akhirnya
+  // dikunci (manualFlags.nomor = true) biar gak ketiban auto-refresh lagi.
+  // Kalau gak ada override sama sekali tapi TANGGAL_SURAT berubah, nomor
+  // tetap di-refresh otomatis SELAMA belum pernah diisi manual sebelumnya.
+  const romawiRaw = (parsed.romawiSurat || '').trim().toUpperCase();
+  const nomorUrutRaw = (parsed.nomorUrutSurat || '').trim();
+  const romawiOverride = ROMAWI.includes(romawiRaw) ? romawiRaw : null;
+  const angkaOverrideDigits = (nomorUrutRaw && nomorUrutRaw !== '-') ? nomorUrutRaw.replace(/\D/g, '') : null;
+
+  const nomorEl = document.getElementById('nomor');
+  const width = activeMode.defaultNomorNumber.length;
+
+  function applyNomorOverrides(nomorValue) {
+    const parts = nomorValue.split('/');
+    if (parts.length < 4) return nomorValue;
+    if (angkaOverrideDigits) {
+      parts[0] = String(parseInt(angkaOverrideDigits, 10) || 0).padStart(width, '0');
+    }
+    if (romawiOverride) {
+      parts[parts.length - 2] = romawiOverride;
+    }
+    return parts.join('/');
+  }
+
+  if (romawiOverride || angkaOverrideDigits) {
+    nomorEl.value = applyNomorOverrides(buildDefaultNomor(activeMode));
+    manualFlags.nomor = true;
+    buildDefaultNomorAsync(activeMode).then(result => {
+      nomorEl.value = applyNomorOverrides(result.value);
+    });
+  } else if (tanggalSuratRaw && tanggalSuratRaw !== '-' && !manualFlags.nomor) {
+    nomorEl.value = buildDefaultNomor(activeMode);
+    buildDefaultNomorAsync(activeMode).then(result => {
+      if (!manualFlags.nomor) nomorEl.value = result.value;
+    });
+  }
+
+  // 5) KETERANGAN — poin dipisah " || " dari AI, dipecah jadi per baris
+  // sesuai format textarea (satu baris = satu poin).
+  const keteranganRaw = (parsed.keterangan || '').trim();
+  if (keteranganRaw && keteranganRaw !== '-') {
+    document.getElementById('keterangan').value = keteranganRaw
+      .split('||')
+      .map(s => s.trim())
+      .filter(Boolean)
+      .join('\n');
   }
 
   const itemsBody = document.getElementById('itemsBody');
