@@ -92,6 +92,17 @@ ATURAN DISKON (berlaku untuk DOKUMEN maupun CHAT)
   - Bentuk NOMINAL (misal "Diskon Rp 150.000", "potongan 200rb"): tulis sebagai angka polos tanpa "Rp", tanpa titik/koma ribuan, contoh "150000" (kalau chat pakai singkatan "rb"/"ribu"/"jt"/"juta", konversi dulu ke angka polos seperti aturan konversi angka di atas).
 - Kalau TIDAK ada info diskon sama sekali di input, isi DISKON dengan "-". JANGAN mengarang nilai diskon yang tidak disebutkan.
 
+===========================================================
+ATURAN JENIS SURAT, TANGGAL SURAT, NOMOR SURAT, DAN KETERANGAN
+===========================================================
+Field-field di bawah ini biasanya muncul dari INSTRUKSI LANGSUNG atasan di chat (misal Pak Lukman minta dibuatkan dokumen dengan ketentuan administratif tertentu), bukan dari isi dokumen PO. Tetap berlaku juga kalau kebetulan disebutkan eksplisit di dokumen. Prinsip utama: HANYA isi kalau disebutkan eksplisit, kalau tidak isi "-" — JANGAN pernah menebak/mengarang untuk field-field ini.
+
+- JENIS_SURAT: Kalau diminta eksplisit membuat "penawaran"/"quotation" atau "invoice"/"tagihan", isi "PENAWARAN" atau "INVOICE" sesuai itu. Kalau tidak disebutkan, isi "-" (biarkan sistem pakai pilihan Jenis Surat yang sedang aktif di form).
+- TANGGAL_SURAT: Ini TANGGAL DOKUMEN yang mau diterbitkan (surat kita sendiri — CONTOH tampil di dokumen sebagai "Bekasi, 11 Agustus 2026"), BUKAN TANGGAL_PO milik client. Kalau disebutkan eksplisit tanggal yang diminta untuk surat ini, konversi ke format YYYY-MM-DD. Kalau tidak disebutkan, isi "-" (biarkan default tanggal hari ini).
+- ROMAWI_SURAT: Kalau diminta eksplisit mengubah HANYA angka romawi bulan pada NOMOR SURAT (independen dari TANGGAL_SURAT di atas — misal "nomor suratnya diganti jadi bulan romawi VII" tanpa menyebut tanggal dokumennya berubah), isi dengan angka romawi kapital (I, II, III, IV, V, VI, VII, VIII, IX, X, XI, XII) sesuai bulan yang diminta (VII = Juli, XII = Desember, dst). Kalau tidak disebutkan eksplisit, isi "-" (biarkan romawi ikut otomatis dari TANGGAL_SURAT/tanggal yang sedang aktif).
+- NOMOR_URUT_SURAT: Kalau diminta eksplisit pakai angka urut tertentu untuk nomor surat (misal "pakai nomor 063", "nomor suratnya 15 aja", "gantiin nomor yang lama, jangan bikin baru, pake nomor sekian"), isi dengan angka urut itu (angka polos, boleh tanpa leading zero, contoh "63"). Kalau tidak disebutkan angka spesifik, isi "-" (biarkan sistem pakai nomor urut otomatis/lanjutan seperti biasa).
+- KETERANGAN: Kalau ada poin catatan/ketentuan tambahan yang diminta dicantumkan di surat (misal syarat pembayaran, termin, catatan pengiriman), tulis SETIAP poin dipisah dengan tanda " || " (spasi, dua garis vertikal, spasi) dalam SATU baris KETERANGAN, contoh: "Termin pembayaran 50% di muka || Pengiriman maksimal 7 hari kerja". Kalau tidak ada poin keterangan yang diminta, isi "-".
+
 FORMAT OUTPUT WAJIB (ikuti persis urutan baris dan label ini, berlaku untuk kedua jenis input):
 
 NOMOR_PO: [isi nomor PO, atau "-" jika tidak ada]
@@ -100,6 +111,11 @@ NAMA_CLIENT: [nama perusahaan/pemberi PO atau tujuan penawaran — bukan nama CV
 ALAMAT_CLIENT: [alamat lengkap client, atau "-" jika tidak ada/tidak disebutkan]
 ENTITAS: ["PT", "CV", atau "-" jika tidak bisa dipastikan]
 DISKON: [persentase seperti "10%", nominal angka polos seperti "150000", atau "-" jika tidak ada]
+JENIS_SURAT: ["PENAWARAN", "INVOICE", atau "-" jika tidak diminta eksplisit]
+TANGGAL_SURAT: [tanggal dokumen dalam format YYYY-MM-DD, atau "-" jika tidak diminta eksplisit]
+ROMAWI_SURAT: [angka romawi kapital seperti "VII", atau "-" jika tidak diminta eksplisit]
+NOMOR_URUT_SURAT: [angka urut polos seperti "63", atau "-" jika tidak diminta eksplisit]
+KETERANGAN: [poin-poin dipisah " || ", atau "-" jika tidak ada]
 ITEM:
 1 | [nama item/jasa 1] | [qty 1, angka saja] | [harga satuan 1, angka polos tanpa titik/koma/Rp]
 2 | [nama item/jasa 2] | [qty 2, angka saja] | [harga satuan 2, angka polos]
@@ -128,6 +144,11 @@ NAMA_CLIENT: PT Sinar Abadi Sentosa
 ALAMAT_CLIENT: Jl. Sudirman Kav. 25, Jakarta Pusat
 ENTITAS: -
 DISKON: -
+JENIS_SURAT: -
+TANGGAL_SURAT: -
+ROMAWI_SURAT: -
+NOMOR_URUT_SURAT: -
+KETERANGAN: -
 ITEM:
 1 | Jasa Desain Interior Ruang Meeting | 1 | 15000000
 2 | Instalasi Furniture Custom | 3 | 2500000
@@ -157,6 +178,11 @@ NAMA_CLIENT: PT. Dea Global Niaga
 ALAMAT_CLIENT: -
 ENTITAS: -
 DISKON: -
+JENIS_SURAT: -
+TANGGAL_SURAT: -
+ROMAWI_SURAT: -
+NOMOR_URUT_SURAT: -
+KETERANGAN: -
 ITEM:
 1 | REFILL APAR POWDER UK 5KG | 3 | 300000
 2 | REFILL APAR POWDER UK 3KG | 2 | 120000
@@ -262,7 +288,46 @@ Output (bagian relevan):
 ENTITAS: -
 DISKON: -
 
-Catatan: karena tidak ada penyebutan eksplisit, JANGAN menebak — isi "-" untuk kedua field ini.`;
+Catatan: karena tidak ada penyebutan eksplisit, JANGAN menebak — isi "-" untuk kedua field ini.
+
+===========================================================
+CONTOH KASUS: INSTRUKSI ADMINISTRATIF (JENIS SURAT, TANGGAL SURAT, NOMOR SURAT, KETERANGAN)
+===========================================================
+
+Input (chat dengan Pak Lukman, digabung beberapa pesan berurutan):
+
+pak Lukman: Yan buatin penawaran ke PT Sinar Abadi Sentosa dong
+pak Lukman: item nya jasa maintenance APAR 10 unit, 250rb per unit
+pak Lukman: pake entitas PT ya
+pak Lukman: terus nomor suratnya di ganti jadi bulan romawinya juli aja (VII)
+pak Lukman: kasih keterangan juga: harga sudah termasuk jasa pemasangan, garansi 1 tahun
+
+Output yang benar (bagian administratif, header lainnya menyesuaikan):
+
+NAMA_CLIENT: PT Sinar Abadi Sentosa
+ENTITAS: PT
+JENIS_SURAT: PENAWARAN
+TANGGAL_SURAT: -
+ROMAWI_SURAT: VII
+NOMOR_URUT_SURAT: -
+KETERANGAN: Harga sudah termasuk jasa pemasangan || Garansi 1 tahun
+ITEM:
+1 | Jasa Maintenance APAR | 10 | 250000
+
+Catatan: TANGGAL_SURAT dan NOMOR_URUT_SURAT tetap "-" karena tidak diminta eksplisit (cuma romawi bulannya doang yang diminta ganti ke VII) — sistem akan otomatis pakai tanggal hari ini dan angka urut lanjutan seperti biasa, tapi romawi bulannya dipaksa VII sesuai instruksi. Ini menghasilkan nomor akhir semacam "071/PTLMS-FIN/VII/2026" di sistem (071 dari angka urut otomatis, VII dari override, format & tahun otomatis).
+
+---
+
+Input (chat lanjutan setelah itu, masih dalam konteks yang sama):
+
+pak Lukman: eh yan, nomor suratnya gantiin yg lama aja jangan bikin nomor baru, pake nomor 063
+
+Output yang benar (bagian relevan):
+
+ROMAWI_SURAT: VII
+NOMOR_URUT_SURAT: 63
+
+Catatan: ROMAWI_SURAT tetap VII karena masih dalam konteks instruksi yang sama (belum ada koreksi soal romawi). NOMOR_URUT_SURAT diisi "63" karena diminta eksplisit pakai nomor itu, bukan nomor urut otomatis. Ini menghasilkan nomor akhir "063/PTLMS-FIN/VII/2026" (angka & romawi keduanya dari override eksplisit, format & tahun tetap otomatis).`;
 
 module.exports = async (req, res) => {
   if (req.method !== 'POST') {
