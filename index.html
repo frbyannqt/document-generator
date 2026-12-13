@@ -3,447 +3,329 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title id="pageTitle">Generator Dokumen</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,500;0,9..144,600;1,9..144,500&family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<title id="pageTitle">Generator Invoice — PT. Latansa Madani Safety</title>
+<link rel="stylesheet" href="style.css">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 <script src="https://accounts.google.com/gsi/client" async defer></script>
-<style>
-  :root{
-    --bg:#262624;
-    --surface:#33322F;
-    --border:rgba(255,255,255,0.08);
-    --border-strong:rgba(255,255,255,0.14);
-    --ink-100:#F5F4EF;
-    --ink-300:#B0AEA3;
-    --ink-500:#7A786C;
-    --accent:#D97757;
-    --accent-hover:#C2643F;
-    --accent-wash:rgba(217,119,87,0.12);
-    --red-400:#E0685F;
-    --green-400:#4CAF7D;
-    --radius:8px;
-    --radius-sm:6px;
-    --font-serif:'Fraunces', Georgia, serif;
-    --font-sans:'Inter', 'Segoe UI', sans-serif;
-    --font-mono:'IBM Plex Mono', 'Courier New', monospace;
-  }
-  *{box-sizing:border-box;}
-  html,body{margin:0;padding:0;}
-  body{
-    font-family:var(--font-sans);
-    background:var(--bg);
-    color:var(--ink-100);
-    min-height:100vh;
-    padding:36px 20px 72px;
-  }
-  ::selection{background:var(--accent-wash);color:var(--ink-100);}
-
-  .wrap{max-width:1180px;margin:0 auto;}
-
-  /* Brand */
-  .brand{display:flex;align-items:center;gap:14px;margin-bottom:28px;flex-wrap:wrap;}
-  .brand-mark{
-    width:42px;height:42px;border-radius:var(--radius);
-    background:var(--accent);
-    display:flex;align-items:center;justify-content:center;
-    font-weight:600;color:#241a14;font-size:14px;font-family:var(--font-sans);
-    letter-spacing:0.2px;
-    flex-shrink:0;
-  }
-  .brand h1{
-    font-family:var(--font-serif);
-    font-weight:500;
-    font-size:23px;
-    letter-spacing:0.1px;
-    margin:0;
-    color:var(--ink-100);
-  }
-  .brand p{
-    margin:3px 0 0;
-    font-size:12px;
-    color:var(--ink-300);
-    letter-spacing:0.3px;
-  }
-
-  /* Mode bar */
-  .mode-bar{
-    display:flex;gap:16px;flex-wrap:wrap;
-    background:var(--surface);
-    border:0.5px solid var(--border);
-    border-radius:var(--radius);
-    padding:16px 18px;
-    margin-bottom:24px;
-  }
-  .mode-field{display:flex;flex-direction:column;gap:7px;min-width:200px;flex:1;}
-  .mode-field label{
-    font-size:11.5px;color:var(--ink-300);letter-spacing:0.2px;
-  }
-
-  .layout{display:grid;grid-template-columns:1.5fr 1fr;gap:20px;align-items:start;}
-  @media (max-width:900px){ .layout{grid-template-columns:1fr;} }
-
-  .panel{
-    background:var(--surface);
-    border:0.5px solid var(--border);
-    border-radius:var(--radius);
-    padding:22px;
-  }
-  .panel + .panel{margin-top:20px;}
-  .panel h2{
-    font-family:var(--font-sans);font-weight:600;font-size:14px;margin:0 0 16px;color:var(--ink-100);
-    letter-spacing:0.1px;
-    padding-bottom:12px;
-    border-bottom:0.5px solid var(--border);
-  }
-
-  .field-row{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:14px;}
-  @media (max-width:560px){ .field-row{grid-template-columns:1fr;} }
-  .field{display:flex;flex-direction:column;gap:6px;margin-bottom:14px;}
-  .field label{font-size:12px;color:var(--ink-300);letter-spacing:0.1px;}
-
-  input[type=text], input[type=number], input[type=date], textarea, select{
-    background:var(--bg);border:0.5px solid var(--border-strong);border-radius:var(--radius-sm);
-    color:var(--ink-100);padding:10px 12px;font-size:14px;font-family:var(--font-sans);
-    outline:none;transition:border-color .12s, box-shadow .12s;width:100%;
-  }
-  input:focus, textarea:focus, select:focus{
-    border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-wash);
-  }
-  input::placeholder, textarea::placeholder{color:var(--ink-500);}
-  textarea{resize:vertical;min-height:56px;}
-  .gem-textarea{min-height:130px;}
-  .hint{font-size:11.5px;color:var(--ink-500);}
-
-  select{
-    appearance:none;
-    -webkit-appearance:none;
-    background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'><path d='M1 1L5 5L9 1' stroke='%23B0AEA3' stroke-width='1.3' fill='none' stroke-linecap='round' stroke-linejoin='round'/></svg>");
-    background-repeat:no-repeat;
-    background-position:right 12px center;
-    padding-right:30px;
-  }
-
-  /* Items table */
-  .items-table{width:100%;border-collapse:collapse;margin-top:2px;}
-  .items-table th{
-    font-size:11px;letter-spacing:0.2px;color:var(--ink-500);
-    text-align:left;padding:0 8px 10px;font-weight:500;
-    border-bottom:0.5px solid var(--border);
-  }
-  .items-table td{padding:8px 6px;vertical-align:middle;border-bottom:0.5px solid var(--border);}
-  .items-table tbody tr:last-child td{border-bottom:none;}
-  .items-table td.col-no{width:24px;text-align:center;color:var(--ink-500);font-size:13px;font-family:var(--font-mono);}
-  .items-table td.col-qty, .items-table td.col-harga{width:110px;}
-  .items-table td.col-qty input, .items-table td.col-harga input{font-family:var(--font-mono);}
-  .items-table td.col-jumlah{width:120px;text-align:right;color:var(--ink-100);font-size:13px;font-family:var(--font-mono);white-space:nowrap;}
-  .items-table td.col-del{width:32px;text-align:center;}
-  .del-btn{
-    background:transparent;border:0.5px solid var(--border-strong);color:var(--ink-500);
-    width:26px;height:26px;border-radius:var(--radius-sm);cursor:pointer;font-size:14px;line-height:1;transition:all .12s;
-  }
-  .del-btn:hover{border-color:var(--red-400);color:var(--red-400);}
-
-  .btn-ghost{
-    background:transparent;border:0.5px solid var(--border-strong);color:var(--ink-100);
-    padding:9px 14px;border-radius:var(--radius-sm);cursor:pointer;font-size:13px;font-family:var(--font-sans);font-weight:500;
-    transition:border-color .12s, background .12s;
-  }
-  .btn-ghost:hover{border-color:var(--ink-300);background:rgba(255,255,255,0.03);}
-
-  .file-upload-wrap{display:flex;align-items:center;gap:10px;flex-wrap:wrap;}
-  .file-upload-btn{
-    background:transparent;border:0.5px solid var(--border-strong);color:var(--ink-100);
-    padding:9px 14px;border-radius:var(--radius-sm);cursor:pointer;font-size:13px;font-family:var(--font-sans);font-weight:500;
-    transition:border-color .12s, background .12s; display:inline-block;
-  }
-  .file-upload-btn:hover{border-color:var(--ink-300);background:rgba(255,255,255,0.03);}
-  .file-upload-empty{font-size:12px;color:var(--ink-500);}
-  .file-list{list-style:none;margin:10px 0 0;padding:0;display:flex;flex-direction:column;gap:6px;}
-  .file-list li{
-    display:flex;align-items:center;justify-content:space-between;gap:10px;
-    background:var(--bg);border:0.5px solid var(--border);border-radius:var(--radius-sm);
-    padding:7px 10px;font-size:12.5px;color:var(--ink-100);
-  }
-  .file-list li span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
-  .file-remove-btn{
-    background:transparent;border:none;color:var(--ink-500);cursor:pointer;font-size:16px;
-    line-height:1;padding:0 2px;flex:0 0 auto;transition:color .12s;
-  }
-  .file-remove-btn:hover{color:var(--accent);}
-  .file-clear-all{font-size:11.5px;color:var(--ink-500);background:none;border:none;cursor:pointer;text-decoration:underline;padding:0;}
-  .file-clear-all:hover{color:var(--ink-100);}
-
-  .add-row-btn{margin-top:12px;width:100%;}
-
-  .discount-row{display:flex;gap:8px;}
-  .discount-row select{flex:0 0 84px;}
-  .discount-row input{font-family:var(--font-mono);}
-
-  /* Summary */
-  .summary-line{
-    display:flex;justify-content:space-between;align-items:baseline;padding:10px 0;
-    border-bottom:0.5px solid var(--border);font-size:14px;
-  }
-  .summary-line:last-of-type{border-bottom:none;}
-  .summary-line .label{color:var(--ink-300);font-size:13px;}
-  .summary-line .value{font-weight:500;color:var(--ink-100);font-family:var(--font-mono);font-size:13.5px;}
-  .summary-line.total{margin-top:8px;padding-top:16px;border-top:0.5px solid var(--border-strong);border-bottom:none;}
-  .summary-line.total .label{color:var(--ink-300);font-size:12.5px;letter-spacing:0.2px;}
-  .summary-line.total .value{font-size:24px;color:var(--accent);font-family:var(--font-serif);font-weight:500;}
-
-  .terbilang-box{
-    margin-top:16px;background:var(--bg);border:0.5px solid var(--border);
-    border-left:2px solid var(--accent);border-radius:var(--radius-sm);padding:12px 14px;
-    font-size:13px;font-style:italic;color:var(--ink-300);min-height:18px;
-  }
-
-  .generate-btn{
-    margin-top:18px;width:100%;background:var(--accent);
-    color:#241a14;border:none;padding:13px 18px;border-radius:var(--radius-sm);font-size:14.5px;font-weight:600;
-    letter-spacing:0.1px;cursor:pointer;font-family:var(--font-sans);
-    transition:background .12s;
-  }
-  .generate-btn:hover{background:var(--accent-hover);}
-  .generate-btn:disabled{opacity:0.5;cursor:not-allowed;}
-  .generate-btn-secondary{
-    margin-top:10px;width:100%;background:transparent;color:var(--accent);
-    border:1px solid var(--accent);border-radius:var(--radius);padding:12px 16px;
-    font-size:14px;font-weight:500;cursor:pointer;transition:all .12s;
-  }
-  .generate-btn-secondary:hover{background:var(--accent-wash);}
-  .generate-btn-secondary:disabled{opacity:0.5;cursor:not-allowed;}
-
-  .status-msg{margin-top:10px;font-size:12.5px;text-align:center;min-height:16px;}
-  .status-msg.error{color:var(--red-400);}
-  .status-msg.success{color:var(--green-400);}
-
-  .filename-preview{margin-top:8px;font-size:11.5px;color:var(--ink-500);text-align:center;word-break:break-all;font-family:var(--font-mono);}
-
-  [data-hide="true"]{display:none !important;}
-</style>
 </head>
-<body>
-<div class="wrap">
+<body data-entity="pt">
+  <div class="accent-bar" aria-hidden="true"></div>
 
-  <div class="brand">
-    <div class="brand-mark" id="brandMark">PT</div>
-    <div>
-      <h1 id="brandTitle">Generator Invoice</h1>
-      <p id="brandSubtitle">PT. Latansa Madani Safety</p>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="topbar-left">
+        <div class="segmented" role="group" aria-label="Pilih entitas">
+          <button type="button" id="btnEntitasPt" class="seg-btn is-active" aria-pressed="true">PT</button>
+          <button type="button" id="btnEntitasCv" class="seg-btn" aria-pressed="false">CV</button>
+        </div>
+
+        <div class="segmented" role="group" aria-label="Pilih jenis dokumen">
+          <button type="button" id="btnJenisInvoice" class="seg-btn is-active" aria-pressed="true">Invoice</button>
+          <button type="button" id="btnJenisPenawaran" class="seg-btn" aria-pressed="false">Penawaran</button>
+        </div>
+
+        <span id="entityFullName" class="entity-name">PT. Latansa Madani Safety</span>
+      </div>
+
+      <div class="topbar-right">
+        <button type="button" id="btnDrive" class="tool-btn" title="Hubungkan Google Drive untuk nomor otomatis">
+          <span id="driveDot" class="status-dot" aria-hidden="true"></span>
+          <span id="driveBtnLabel">Drive</span>
+        </button>
+        <button type="button" id="btnRiwayat" class="tool-btn">
+          Riwayat <span id="riwayatCount" class="count-pill">0</span>
+        </button>
+        <button type="button" id="btnDokumenBaru" class="tool-btn">Dokumen baru</button>
+        <button type="button" id="btnTema" class="tool-btn" aria-label="Ganti tema tampilan">Tema</button>
+      </div>
     </div>
-  </div>
 
-  <div class="mode-bar">
-    <div class="mode-field">
-      <label for="selJenis">Jenis surat</label>
-      <select id="selJenis">
-        <option value="invoice">Invoice</option>
-        <option value="penawaran">Surat Penawaran</option>
-      </select>
+    <div id="confirmNewBar" class="inline-bar" hidden>
+      <span>Dokumen ini belum diunduh. Mulai dokumen baru dan kosongkan form?</span>
+      <div class="inline-bar-actions">
+        <button type="button" id="btnConfirmNewYes" class="btn-danger-outline">Ya, kosongkan</button>
+        <button type="button" id="btnConfirmNewNo" class="btn-secondary">Batal</button>
+      </div>
     </div>
-    <div class="mode-field">
-      <label for="selEntitas">Entitas</label>
-      <select id="selEntitas">
-        <option value="pt">PT. Latansa Madani Safety</option>
-        <option value="cv">CV. Anugerah Jaya</option>
-      </select>
-    </div>
-  </div>
 
-  <div class="mode-bar" id="driveBar" style="align-items:center; gap:12px; margin-bottom:24px;">
-    <button type="button" class="btn-ghost" id="driveLoginBtn" style="flex:0 0 auto;">Login Google Drive</button>
-    <span class="hint" id="driveStatusText" style="flex:1; min-width:180px;">Belum login — nomor surat pakai default manual.</span>
-  </div>
+    <div id="driveStatusBar" class="drive-status-bar" hidden></div>
+  </header>
 
-  <div class="layout">
-    <!-- FORM -->
-    <div>
-      <div class="panel">
-        <h2>Ekstrak otomatis (dokumen / chat)</h2>
-        <p class="hint" id="gemHint" style="margin-top:-8px;margin-bottom:12px;">Upload dokumen PO (PDF/foto), tempel chat WhatsApp, atau dua-duanya sekaligus — AI bakal ekstrak & isi form otomatis.</p>
-        <div class="field" style="margin-bottom:10px;">
-          <label for="gemFile">Dokumen PO (opsional, bisa lebih dari 1 file — PDF/foto)</label>
-          <div class="file-upload-wrap">
-            <label for="gemFile" class="file-upload-btn">Pilih File</label>
-            <input type="file" id="gemFile" accept=".pdf,.png,.jpg,.jpeg,.webp" multiple style="display:none;">
-            <span class="file-upload-empty" id="gemFileEmptyHint">Belum ada file dipilih</span>
-            <button type="button" class="file-clear-all" id="gemFileClearAll" style="display:none;">Hapus semua</button>
+  <main class="workspace">
+    <div class="col-main">
+      <!-- Tempel dari Gemini -->
+      <section class="panel" id="gemPanel" aria-labelledby="gemHeading">
+        <div class="panel-head">
+          <h2 id="gemHeading">Tempel dari Gemini</h2>
+          <div class="panel-head-actions">
+            <button type="button" id="btnCopyGemPrompt" class="btn-link">Salin format untuk Gem</button>
+            <button type="button" id="btnUndoGem" class="btn-link" hidden>Batalkan tempelan</button>
+            <button type="button" id="btnToggleGem" class="btn-secondary btn-compact" aria-expanded="true" aria-controls="gemBody">Tutup</button>
           </div>
-          <ul class="file-list" id="gemFileList"></ul>
         </div>
-        <div class="field">
-          <label for="gemInput">Chat/caption (opsional) — bisa juga paste gambar (Ctrl+V) langsung di sini</label>
-          <textarea id="gemInput" class="gem-textarea" placeholder="Tempel percakapan WhatsApp di sini, atau paste (Ctrl+V) screenshot/gambar langsung..."></textarea>
-        </div>
-        <button type="button" class="btn-ghost" id="btnParseGem" style="width:100%;">Ekstrak &amp; isi form otomatis</button>
-        <div class="status-msg" id="gemStatusMsg"></div>
-      </div>
 
-      <div class="panel">
-        <h2>Isi otomatis dari hasil AI (manual paste)</h2>
-        <p class="hint" style="margin-top:-8px;margin-bottom:12px;">Alternatif kalau mau tetep pake Gem manual: tempel hasil ekstraksinya langsung di sini.</p>
-        <div class="field">
-          <textarea id="gemManualInput" class="gem-textarea" placeholder="Tempel hasil dari AI di sini..."></textarea>
-        </div>
-        <button type="button" class="btn-ghost" id="btnParseGemManual" style="width:100%;">Parse &amp; isi form otomatis</button>
-        <div class="status-msg" id="gemManualStatusMsg"></div>
-      </div>
+        <div id="gemBody" class="gem-body">
+          <div class="gem-actions">
+            <button type="button" id="btnPasteClipboard" class="btn-secondary">Tempel dari clipboard</button>
+            <span class="hint-inline">Atau tekan Ctrl+V di luar kolom isian.</span>
+          </div>
 
-      <div class="panel">
-        <h2 id="dataPanelTitle">Data Invoice</h2>
-
-        <div class="field-row">
           <div class="field">
-            <label for="nomor">Nomor</label>
-            <div style="display:flex;gap:8px;">
-              <input type="text" id="nomor" style="flex:1;">
-              <button type="button" class="btn-ghost" id="refreshNomorBtn" title="Ambil nomor lanjutan otomatis dari folder Lokal" style="flex:0 0 auto;padding:9px 12px;">&#8635;</button>
+            <label for="gemTextarea">Teks hasil ekstraksi Gem</label>
+            <textarea id="gemTextarea" rows="5" placeholder="Tempel teks hasil dari Gemini Gem di sini..."></textarea>
+          </div>
+
+          <div class="gem-footer">
+            <button type="button" id="btnParseGem" class="btn-secondary">Terapkan ke form</button>
+            <span id="gemStatus" class="status-text" role="status" aria-live="polite"></span>
+          </div>
+
+          <div id="gemFailedBox" class="failed-box" hidden>
+            <div class="failed-title">Baris belum masuk</div>
+            <ul id="gemFailedList" class="failed-list"></ul>
+          </div>
+        </div>
+      </section>
+
+      <!-- Data Dokumen -->
+      <section class="panel" aria-labelledby="docHeading">
+        <div class="panel-head">
+          <h2 id="docHeading">Data dokumen</h2>
+        </div>
+
+        <div class="grid-2">
+          <div class="field">
+            <label for="nomor">Nomor surat</label>
+            <div class="input-group">
+              <input type="text" id="nomor" autocomplete="off">
+              <button type="button" id="btnRefreshNomor" class="btn-secondary btn-icon-text" title="Ambil ulang nomor dari Google Drive">Ambil ulang</button>
             </div>
-            <span class="hint" id="nomorRefreshHint"></span>
+            <span id="nomorHint" class="field-hint"></span>
           </div>
+
           <div class="field">
-            <label for="tanggal">Tanggal</label>
+            <label for="tanggal">Tanggal dokumen</label>
             <input type="date" id="tanggal">
           </div>
         </div>
 
-        <!-- Field khusus INVOICE (PO) -->
-        <div class="field-row" id="poFieldsRow">
+        <div id="poFieldsRow" class="grid-2">
           <div class="field">
             <label id="poDateLabel" for="poDate">Tgl. PO</label>
-            <input type="text" id="poDate">
+            <input type="text" id="poDate" autocomplete="off">
           </div>
           <div class="field">
             <label id="poNoLabel" for="poNo">Nomor PO</label>
-            <input type="text" id="poNo">
+            <input type="text" id="poNo" autocomplete="off">
           </div>
         </div>
 
-        <!-- Field khusus PENAWARAN (Perihal & Lampiran) -->
-        <div class="field-row" id="perihalLampiranRow">
-          <div class="field" id="lampiranField">
-            <label for="lampiran">Lampiran</label>
-            <input type="text" id="lampiran" value="-">
-          </div>
-          <div class="field" id="perihalField">
+        <div id="penawaranFieldsRow" class="grid-2" hidden>
+          <div id="perihalField" class="field">
             <label for="perihal">Perihal</label>
-            <input type="text" id="perihal" value="Surat Penawaran">
+            <input type="text" id="perihal" value="Surat Penawaran" autocomplete="off">
+          </div>
+          <div id="lampiranField" class="field" hidden>
+            <label for="lampiran">Lampiran</label>
+            <input type="text" id="lampiran" value="-" autocomplete="off">
           </div>
         </div>
 
-        <div class="field">
-          <label id="namaClientLabel" for="namaClient">Nama client</label>
-          <input type="text" id="namaClient" placeholder="mis. PT. Contoh Jaya">
+        <div class="field client-field">
+          <label id="namaClientLabel" for="namaClient">Nama klien</label>
+          <input type="text" id="namaClient" autocomplete="off" aria-autocomplete="list" aria-controls="clientSuggestions" aria-expanded="false">
+          <ul id="clientSuggestions" class="suggestions-list" role="listbox" hidden></ul>
         </div>
 
-        <div class="field" id="alamatField">
-          <label for="alamatClient">Alamat client</label>
-          <textarea id="alamatClient" placeholder="Alamat lengkap client"></textarea>
+        <div id="alamatField" class="field">
+          <label for="alamatClient">Alamat klien</label>
+          <textarea id="alamatClient" rows="2" placeholder="Alamat lengkap klien"></textarea>
+        </div>
+      </section>
+
+      <!-- Tabel Item -->
+      <section class="panel" aria-labelledby="itemsHeading">
+        <div class="panel-head">
+          <h2 id="itemsHeading">Daftar item</h2>
+          <span class="hint-inline">Tekan Enter di kolom harga untuk tambah baris.</span>
         </div>
 
-        <h2 style="margin-top:24px;" id="itemsPanelTitle">Rincian item</h2>
         <table class="items-table">
           <thead>
             <tr>
               <th class="col-no">No</th>
-              <th id="itemNameHeader">Nama barang / jasa</th>
+              <th id="itemNameHeader" class="col-nama">Uraian</th>
               <th class="col-qty">Qty</th>
-              <th class="col-harga" id="itemHargaHeader">Harga satuan</th>
+              <th id="itemHargaHeader" class="col-harga">Harga Satuan</th>
               <th class="col-jumlah">Jumlah</th>
-              <th class="col-del"></th>
+              <th class="col-aksi"><span class="sr-only">Aksi</span></th>
             </tr>
           </thead>
           <tbody id="itemsBody"></tbody>
         </table>
-        <button type="button" class="btn-ghost add-row-btn" id="addRowBtn">+ Tambah item</button>
 
-        <h2 style="margin-top:24px;">Diskon &amp; PPN</h2>
-        <div class="field-row">
+        <button type="button" id="btnAddItem" class="btn-secondary btn-full">+ Tambah item</button>
+      </section>
+
+      <!-- Diskon & PPN -->
+      <section class="panel" aria-labelledby="taxHeading">
+        <div class="panel-head">
+          <h2 id="taxHeading">Diskon dan PPN</h2>
+        </div>
+
+        <div class="grid-2">
           <div class="field">
             <label for="diskon">Diskon</label>
-            <div class="discount-row">
-              <input type="text" id="diskon" placeholder="0" value="0">
-              <select id="diskonType">
+            <div class="input-group">
+              <input type="text" id="diskon" class="num-input" inputmode="decimal" autocomplete="off" value="0">
+              <label for="diskonType" class="sr-only">Satuan diskon</label>
+              <select id="diskonType" class="select-compact" aria-label="Satuan diskon">
                 <option value="nominal">Rp</option>
                 <option value="percent">%</option>
               </select>
             </div>
           </div>
+
           <div class="field">
             <label for="ppn">PPN (%)</label>
-            <input type="number" id="ppn" min="0" step="0.5" value="11">
-            <span class="hint">Isi 0 untuk menyembunyikan baris Sub Total &amp; PPN</span>
+            <input type="text" id="ppn" class="num-input" inputmode="decimal" autocomplete="off" value="11">
+            <span class="field-hint">Isi 0 untuk menyembunyikan baris PPN. Subtotal tetap tampil kalau ada diskon.</span>
           </div>
         </div>
+      </section>
 
-        <h2 style="margin-top:24px;">Keterangan</h2>
-        <div class="field">
-          <label for="keterangan">Keterangan</label>
-          <textarea id="keterangan" placeholder="Satu baris = satu poin keterangan"></textarea>
-          <span class="hint">Baris kosong otomatis diabaikan. Kosongkan semua untuk tidak menampilkan keterangan.</span>
-        </div>
+      <!-- Keterangan & Tanda Tangan (Lipat) -->
+      <details id="extraDetails" class="panel details-panel">
+        <summary class="details-summary">
+          <span class="details-title">Keterangan dan tanda tangan</span>
+          <span id="extraSummaryInfo" class="details-meta"></span>
+        </summary>
 
-        <h2 style="margin-top:24px;">Penandatangan</h2>
-        <div class="field-row">
+        <div class="details-body">
           <div class="field">
-            <label for="namaTtd">Nama penandatangan</label>
-            <input type="text" id="namaTtd">
+            <label for="keterangan">Keterangan (satu baris per poin)</label>
+            <div id="keteranganChips" class="chip-group" role="group" aria-label="Pilihan cepat keterangan"></div>
+            <textarea id="keterangan" rows="3" placeholder="Kosongkan jika tidak menampilkan keterangan"></textarea>
           </div>
-          <div class="field" id="kontakTtdField">
-            <label for="kontakTtd">Kontak</label>
-            <input type="text" id="kontakTtd">
+
+          <div class="grid-2">
+            <div class="field">
+              <label for="namaTtd">Nama penandatangan</label>
+              <input type="text" id="namaTtd" autocomplete="off">
+            </div>
+
+            <div id="kontakTtdField" class="field">
+              <label for="kontakTtd">Kontak penandatangan</label>
+              <input type="text" id="kontakTtd" autocomplete="off">
+            </div>
+          </div>
+
+          <div class="field">
+            <label for="denganTtd">Tanda tangan</label>
+            <select id="denganTtd">
+              <option value="1">Dengan tanda tangan</option>
+              <option value="0">Tanpa tanda tangan</option>
+            </select>
           </div>
         </div>
-        <div class="field">
-          <label for="signMode">Tanda tangan</label>
-          <select id="signMode">
-            <option value="sign">Dengan Tanda Tangan</option>
-            <option value="nosign">Tanpa Tanda Tangan</option>
-          </select>
-        </div>
-      </div>
+      </details>
     </div>
 
-    <!-- SUMMARY -->
-    <div>
-      <div class="panel">
-        <h2>Ringkasan</h2>
-        <div class="summary-line" id="rowSubtotal">
-          <span class="label">Sub total</span>
-          <span class="value" id="sumSubtotal">0</span>
-        </div>
-        <div class="summary-line" id="rowDiskon">
-          <span class="label">Diskon</span>
-          <span class="value" id="sumDiskon">0</span>
-        </div>
-        <div class="summary-line" id="rowPpn">
-          <span class="label" id="sumPpnLabel">PPN</span>
-          <span class="value" id="sumPpn">0</span>
-        </div>
-        <div class="summary-line total">
-          <span class="label">Grand total</span>
-          <span class="value" id="sumGrandtotal">0</span>
+    <!-- Panel Kanan Sticky -->
+    <aside class="col-side" aria-label="Ringkasan dokumen">
+      <div id="summaryPanel" class="panel summary-panel">
+        <div class="total-block">
+          <div class="total-label">Total</div>
+          <div id="sumTotal" class="total-value">0</div>
         </div>
 
-        <div class="terbilang-box" id="terbilangBox">Nol Rupiah</div>
+        <div id="sumTerbilang" class="terbilang-box">Nol Rupiah</div>
 
-        <button type="button" class="generate-btn" id="generateBtn">Download dokumen (.docx)</button>
-        <button type="button" class="generate-btn-secondary" id="generatePdfBtn">Download PDF (dari docx)</button>
-        <div class="status-msg" id="statusMsg"></div>
-        <div class="filename-preview" id="filenamePreview"></div>
+        <dl class="breakdown">
+          <div id="rowSubtotal" class="breakdown-row">
+            <dt>Subtotal</dt>
+            <dd id="sumSubtotal" class="num-text">0</dd>
+          </div>
+          <div id="rowDiskon" class="breakdown-row" hidden>
+            <dt>Diskon</dt>
+            <dd id="sumDiskon" class="num-text">0</dd>
+          </div>
+          <div id="rowPpn" class="breakdown-row">
+            <dt id="sumPpnLabel">PPN (11%)</dt>
+            <dd id="sumPpn" class="num-text">0</dd>
+          </div>
+        </dl>
+
+        <div id="checkSection" class="check-section" hidden>
+          <div class="check-title">Perlu dicek</div>
+          <ul id="checkList" class="check-list"></ul>
+        </div>
+
+        <div class="download-actions">
+          <button type="button" id="btnDownloadDocx" class="btn-primary">Unduh Word</button>
+          <button type="button" id="btnDownloadPdf" class="btn-secondary">Unduh PDF</button>
+        </div>
+
+        <div id="downloadStatus" class="status-text status-block" role="status" aria-live="polite"></div>
+        <div id="filenamePreview" class="filename-preview"></div>
       </div>
+    </aside>
+  </main>
+
+  <!-- Dialog Riwayat -->
+  <div id="riwayatModal" class="modal-backdrop" hidden>
+    <div class="modal-dialog modal-lg" role="dialog" aria-modal="true" aria-labelledby="riwayatModalTitle">
+      <div class="modal-head">
+        <h2 id="riwayatModalTitle">Riwayat dokumen</h2>
+        <button type="button" id="btnCloseRiwayat" class="btn-secondary btn-compact">Tutup</button>
+      </div>
+
+      <div class="modal-toolbar">
+        <div class="field field-grow">
+          <label for="riwayatSearch" class="sr-only">Cari riwayat</label>
+          <input type="search" id="riwayatSearch" placeholder="Cari nomor, klien, PO, atau item...">
+        </div>
+        <div class="modal-toolbar-actions">
+          <button type="button" id="btnExportJson" class="btn-secondary btn-compact">Ekspor JSON</button>
+          <button type="button" id="btnImportJson" class="btn-secondary btn-compact">Impor JSON</button>
+          <input type="file" id="importJsonInput" accept="application/json,.json" hidden>
+        </div>
+      </div>
+
+      <div id="riwayatStatus" class="status-text" role="status" aria-live="polite"></div>
+      <div id="riwayatList" class="riwayat-list"></div>
     </div>
   </div>
-</div>
 
-<!-- Template docx (base64) - dimuat sebagai variabel global lewat script tag biasa -->
-<script src="templates/invoice-pt.js"></script>
-<script src="templates/invoice-cv.js"></script>
-<script src="templates/penawaran-pt.js"></script>
-<script src="templates/penawaran-cv.js"></script>
+  <!-- Dialog Kode Akses PDF -->
+  <div id="accessModal" class="modal-backdrop" hidden>
+    <div class="modal-dialog modal-sm" role="dialog" aria-modal="true" aria-labelledby="accessModalTitle">
+      <div class="modal-head">
+        <h2 id="accessModalTitle">Kode akses PDF</h2>
+        <button type="button" id="btnCloseAccess" class="btn-secondary btn-compact">Tutup</button>
+      </div>
 
-<script src="app.js"></script>
+      <form id="accessForm" class="access-form">
+        <p class="access-desc">Masukkan kode akses kantor untuk mengubah dokumen ke PDF. Kode disimpan di browser ini.</p>
+        <div class="field">
+          <label for="accessCodeInput">Kode akses</label>
+          <input type="password" id="accessCodeInput" autocomplete="current-password" required>
+        </div>
+        <div id="accessCodeMsg" class="status-text is-danger" role="alert"></div>
+        <div class="access-actions">
+          <button type="button" id="btnCancelAccess" class="btn-secondary">Batal</button>
+          <button type="submit" id="btnSubmitAccess" class="btn-primary">Simpan dan unduh</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script src="js/config.js"></script>
+  <script src="js/parser.js"></script>
+  <script src="js/hitung.js"></script>
+  <script src="js/docx.js"></script>
+  <script src="js/drive.js"></script>
+  <script src="js/storage.js"></script>
+  <script src="js/app.js"></script>
 </body>
 </html>

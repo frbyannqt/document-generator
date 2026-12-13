@@ -1,0 +1,336 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Uji Parser &amp; Hitung — Generator Dokumen</title>
+<style>
+  :root {
+    --bg: #ECEEF0;
+    --panel: #F9FAFB;
+    --text: #1F262E;
+    --muted: #56616D;
+    --border: #D3D8DD;
+    --ok: #2F6B57;
+    --fail: #A8332A;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding: 24px 16px;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    font-size: 15px;
+    background: var(--bg);
+    color: var(--text);
+  }
+  .wrap { max-width: 860px; margin: 0 auto; }
+  h1 { font-size: 20px; margin: 0 0 8px; }
+  .summary {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 12px 16px;
+    margin-bottom: 16px;
+    font-weight: 600;
+  }
+  .summary.ok { border-left: 4px solid var(--ok); color: var(--ok); }
+  .summary.fail { border-left: 4px solid var(--fail); color: var(--fail); }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    overflow: hidden;
+  }
+  th, td {
+    text-align: left;
+    padding: 10px 12px;
+    border-bottom: 1px solid var(--border);
+    font-size: 14px;
+    vertical-align: top;
+  }
+  th { font-size: 13px; color: var(--muted); font-weight: 600; }
+  tr:last-child td { border-bottom: none; }
+  .badge {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 4px;
+    font-size: 12px;
+    font-weight: 600;
+  }
+  .badge.ok { background: #E3F1EC; color: var(--ok); }
+  .badge.fail { background: #FBE9E7; color: var(--fail); }
+  code {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 13px;
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Uji Unit: Config, Parser, dan Hitung</h1>
+  <div id="summary" class="summary">Menjalankan tes...</div>
+  <table>
+    <thead>
+      <tr>
+        <th style="width:90px;">Status</th>
+        <th>Pengujian</th>
+        <th>Detail</th>
+      </tr>
+    </thead>
+    <tbody id="results"></tbody>
+  </table>
+</div>
+
+<script src="js/config.js"></script>
+<script src="js/parser.js"></script>
+<script src="js/hitung.js"></script>
+<script src="js/docx.js"></script>
+<script>
+(function () {
+  'use strict';
+
+  var tests = [];
+
+  function test(nama, fn) {
+    tests.push({ nama: nama, fn: fn });
+  }
+
+  function assertEqual(actual, expected, ket) {
+    if (actual !== expected) {
+      throw new Error((ket ? ket + ': ' : '') + 'harapan=' + JSON.stringify(expected) + ', aktual=' + JSON.stringify(actual));
+    }
+  }
+
+  // --- Tes angka wajib (Bagian E, G, L) ---
+  test('Persen 2,5% terbaca 2.5 (parser.desimal)', function () {
+    assertEqual(App.parser.desimal('2,5'), 2.5);
+  });
+
+  test('Diskon 2,5% di parser.gem terbaca { tipe: "percent", nilai: 2.5 }', function () {
+    var teks = [
+      'NAMA_CLIENT: PT Contoh',
+      'DISKON: 2,5%',
+      'ITEM:',
+      '1 | APAR 5KG | 2 | 100000',
+    ].join('\n');
+    var res = App.parser.gem(teks);
+    assertEqual(res.error, null, 'error');
+    assertEqual(res.data.diskon.tipe, 'percent', 'tipe');
+    assertEqual(res.data.diskon.nilai, 2.5, 'nilai');
+  });
+
+  test('Rp 150.000,00 terbaca 150000', function () {
+    assertEqual(App.parser.uang('Rp 150.000,00'), 150000);
+    assertEqual(App.parser.uang('Rp. 150.000,-'), 150000);
+    assertEqual(App.parser.uang('150,000.00'), 150000);
+    assertEqual(App.parser.uang('150.000,50'), 150001);
+  });
+
+  test('Qty 1.000 terbaca 1000', function () {
+    assertEqual(App.parser.desimal('1.000'), 1000);
+    assertEqual(App.parser.desimal('1.000.000'), 1000000);
+  });
+
+  test('Qty 1,5 terbaca 1.5 dan dicetak dengan koma', function () {
+    assertEqual(App.parser.desimal('1,5'), 1.5);
+    assertEqual(App.parser.desimal('0,25'), 0.25);
+    assertEqual(App.parser.desimal('0.5'), 0.5);
+    assertEqual(App.hitung.formatQty(1.5), '1,5');
+    assertEqual(App.hitung.formatQty(1000), '1000');
+  });
+
+  test('Input tidak pasti (1,5jt, nego, kosong) menghasilkan null', function () {
+    assertEqual(App.parser.uang('1,5jt'), null, 'uang 1,5jt');
+    assertEqual(App.parser.uang('nego'), null, 'uang nego');
+    assertEqual(App.parser.uang(''), null, 'uang kosong');
+    assertEqual(App.parser.uang('-'), null, 'uang strip');
+    assertEqual(App.parser.desimal('1,5jt'), null, 'desimal 1,5jt');
+    assertEqual(App.parser.desimal('nego'), null, 'desimal nego');
+    assertEqual(App.parser.desimal(''), null, 'desimal kosong');
+  });
+
+  test('Pembulatan: subtotal 1005, diskon 10%, PPN 11% menghasilkan 1003', function () {
+    var hasil = App.hitung.total(
+      [{ nama: 'Tes', qty: 1, harga: 1005 }],
+      { tipe: 'percent', nilai: 10 },
+      11
+    );
+    assertEqual(hasil.subtotal, 1005, 'subtotal');
+    assertEqual(hasil.diskon, 101, 'diskon');
+    assertEqual(hasil.ppn, 99, 'ppn');
+    assertEqual(hasil.total, 1003, 'total');
+  });
+
+  test('Diskon melebihi subtotal tidak membuat total negatif', function () {
+    var hasil = App.hitung.total(
+      [{ nama: 'Tes', qty: 1, harga: 100000 }],
+      { tipe: 'nominal', nilai: 250000 },
+      11
+    );
+    assertEqual(hasil.subtotal, 100000, 'subtotal');
+    assertEqual(hasil.diskon, 250000, 'diskon');
+    assertEqual(hasil.ppn, 0, 'ppn');
+    assertEqual(hasil.total, 0, 'total');
+  });
+
+  test('Item kurang kolom masuk barisGagal tanpa hilang diam-diam', function () {
+    var teks = [
+      'NAMA_CLIENT: PT Maju Jaya',
+      'ITEM:',
+      '1 | REFILL APAR 5KG | 2 | 150000',
+      '2 | BARANG KURANG KOLOM | 3',
+      '3 | BARANG HARGA NEGO | 1 | nego',
+    ].join('\n');
+    var res = App.parser.gem(teks);
+    assertEqual(res.error, null, 'error');
+    assertEqual(res.data.items.length, 1, 'jumlah item valid');
+    assertEqual(res.barisGagal.length, 2, 'jumlah barisGagal');
+    assertEqual(res.barisGagal[0], '2 | BARANG KURANG KOLOM | 3', 'barisGagal[0]');
+    assertEqual(res.barisGagal[1], '3 | BARANG HARGA NEGO | 1 | nego', 'barisGagal[1]');
+  });
+
+  test('Parser Gem tahan markdown tebal, pagar kode, bullet, tabel, urutan berbeda', function () {
+    var teks = [
+      '```text',
+      '- **JENIS_SURAT:** INVOICE',
+      '- **ENTITAS:** PT',
+      'ITEM:',
+      '| No | Nama | Qty | Harga |',
+      '| --- | --- | --- | --- |',
+      '| 1 | **REFILL APAR 5KG** | 1.000 | Rp 150.000,00 |',
+      '| 2 | SELANG HYDRANT | 1,5 | Rp 200.000,- |',
+      'KETERANGAN: Poin satu || Poin dua',
+      'NAMA_CLIENT: **PT Sinar Abadi**',
+      'TANGGAL_SURAT: 2026-08-17',
+      'ROMAWI_SURAT: VII',
+      'NOMOR_URUT_SURAT: 063',
+      '```',
+    ].join('\n');
+    var res = App.parser.gem(teks);
+    assertEqual(res.error, null, 'error');
+    assertEqual(res.barisGagal.length, 0, 'barisGagal');
+    assertEqual(res.data.entitas, 'pt', 'entitas');
+    assertEqual(res.data.jenis, 'invoice', 'jenis');
+    assertEqual(res.data.namaClient, 'PT Sinar Abadi', 'namaClient');
+    assertEqual(res.data.tanggal, '2026-08-17', 'tanggal');
+    assertEqual(res.data.romawiSurat, 'VII', 'romawiSurat');
+    assertEqual(res.data.nomorUrutSurat, '063', 'nomorUrutSurat');
+    assertEqual(res.data.keterangan, 'Poin satu\nPoin dua', 'keterangan');
+    assertEqual(res.data.items.length, 2, 'items.length');
+    assertEqual(res.data.items[0].qty, 1000, 'item[0].qty');
+    assertEqual(res.data.items[0].harga, 150000, 'item[0].harga');
+    assertEqual(res.data.items[1].qty, 1.5, 'item[1].qty');
+    assertEqual(res.data.items[1].harga, 200000, 'item[1].harga');
+  });
+
+  test('Parser Gem menolak jika tanpa NAMA_CLIENT atau tanpa item valid', function () {
+    var r1 = App.parser.gem('ITEM:\n1 | Barang | 1 | 10000');
+    assertEqual(r1.data, null, 'tanpa namaClient data null');
+    assertEqual(Boolean(r1.error), true, 'tanpa namaClient ada error');
+
+    var r2 = App.parser.gem('NAMA_CLIENT: PT Tes\nITEM:\n1 | Kurang kolom | 2');
+    assertEqual(r2.data, null, 'tanpa item valid data null');
+    assertEqual(Boolean(r2.error), true, 'tanpa item valid ada error');
+    assertEqual(r2.barisGagal.length, 1, 'barisGagal tetap tercatat');
+  });
+
+  test('Field bernilai "-" tidak dimasukkan ke data (hanya field ditemukan)', function () {
+    var teks = [
+      'NAMA_CLIENT: PT Bersih',
+      'ALAMAT_CLIENT: -',
+      'KETERANGAN: -',
+      'DISKON: -',
+      'ITEM:',
+      '1 | Barang | 1 | 50000',
+    ].join('\n');
+    var res = App.parser.gem(teks);
+    assertEqual(res.error, null, 'error');
+    assertEqual('alamatClient' in res.data, false, 'alamatClient tidak ada');
+    assertEqual('keterangan' in res.data, false, 'keterangan tidak ada');
+    assertEqual('diskon' in res.data, false, 'diskon tidak ada');
+  });
+
+  test('Terbilang Bahasa Indonesia akurat', function () {
+    assertEqual(App.hitung.terbilang(0), 'Nol Rupiah');
+    assertEqual(App.hitung.terbilang(1003), 'Seribu Tiga Rupiah');
+    assertEqual(App.hitung.terbilang(1500000), 'Satu Juta Lima Ratus Ribu Rupiah');
+  });
+
+  test('Config getMode untuk 4 kombinasi sesuai kontrak template', function () {
+    var ptInv = App.config.getMode('pt', 'invoice');
+    assertEqual(ptInv.templateUrl, 'templates/invoice-pt.docx');
+    assertEqual(ptInv.defaultPpn, 11);
+    assertEqual(ptInv.defaultKontakTtd, '+62-812-8952-5579');
+    assertEqual(ptInv.nomorPrefix, 'PTLMS-FIN');
+
+    var cvInv = App.config.getMode('cv', 'invoice');
+    assertEqual(cvInv.templateUrl, 'templates/invoice-cv.docx');
+    assertEqual(cvInv.defaultPpn, 0);
+    assertEqual(cvInv.nomorPrefix, 'CVAJ-FIN');
+
+    var ptPen = App.config.getMode('pt', 'penawaran');
+    assertEqual(ptPen.templateUrl, 'templates/penawaran-pt.docx');
+    assertEqual(ptPen.showPoFields, false);
+    assertEqual(ptPen.showPerihal, true);
+    assertEqual(ptPen.showLampiran, false);
+    assertEqual(ptPen.defaultKontakTtd, '+62-812-8952-5579');
+    assertEqual(ptPen.nomorPrefix, 'PTLMS-SP');
+
+    var cvPen = App.config.getMode('cv', 'penawaran');
+    assertEqual(cvPen.templateUrl, 'templates/penawaran-cv.docx');
+    assertEqual(cvPen.showLampiran, true);
+    assertEqual(cvPen.nomorPrefix, 'CVAJ-SP');
+  });
+
+  test('Placeholder yang dipecah Word disatukan kembali', function () {
+    var xml = '<w:p><w:r><w:t>Nama: {{NAMA_</w:t></w:r><w:r><w:t>CLIENT}} ok</w:t></w:r></w:p>';
+    var hasil = App.docx.repairSplitPlaceholders(xml);
+    assertEqual(hasil.indexOf('{{NAMA_CLIENT}}') !== -1, true, 'placeholder utuh');
+    assertEqual(hasil.indexOf('ok') !== -1, true, 'teks sesudahnya tidak hilang');
+    var tiga = '<w:p><w:r><w:t>{</w:t></w:r><w:r><w:t>{TANG</w:t></w:r><w:r><w:t>GAL}</w:t></w:r><w:r><w:t>}</w:t></w:r></w:p>';
+    assertEqual(App.docx.repairSplitPlaceholders(tiga).indexOf('{{TANGGAL}}') !== -1, true, 'terpecah 4 bagian');
+    var utuh = '<w:p><w:r><w:t>{{NOMOR}}</w:t></w:r></w:p>';
+    assertEqual(App.docx.repairSplitPlaceholders(utuh), utuh, 'yang sudah utuh tidak diubah');
+  });
+
+  // --- Jalankan & render hasil ---
+  var tbody = document.getElementById('results');
+  var lulus = 0;
+  var gagal = 0;
+
+  tests.forEach(function (t) {
+    var tr = document.createElement('tr');
+    var tdStatus = document.createElement('td');
+    var tdNama = document.createElement('td');
+    var tdDetail = document.createElement('td');
+    tdNama.textContent = t.nama;
+
+    try {
+      t.fn();
+      lulus++;
+      tdStatus.innerHTML = '<span class="badge ok">LULUS</span>';
+      tdDetail.textContent = 'Sesuai harapan';
+    } catch (err) {
+      gagal++;
+      tdStatus.innerHTML = '<span class="badge fail">GAGAL</span>';
+      var code = document.createElement('code');
+      code.textContent = err && err.message ? err.message : String(err);
+      tdDetail.appendChild(code);
+    }
+
+    tr.appendChild(tdStatus);
+    tr.appendChild(tdNama);
+    tr.appendChild(tdDetail);
+    tbody.appendChild(tr);
+  });
+
+  var summaryEl = document.getElementById('summary');
+  summaryEl.className = 'summary ' + (gagal === 0 ? 'ok' : 'fail');
+  summaryEl.textContent = (gagal === 0 ? 'SEMUA LULUS' : 'ADA YANG GAGAL') +
+    ' — ' + lulus + ' lulus, ' + gagal + ' gagal (total ' + tests.length + ' pengujian)';
+})();
+</script>
+</body>
+</html>
