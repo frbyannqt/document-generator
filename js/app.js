@@ -527,6 +527,11 @@
       }
     }
 
+    var dobel = cariPoDobel(data.poNo, nomorAngka);
+    if (dobel) {
+      warnings.unshift('PO ini kemungkinan SUDAH dibuatkan invoice: ' + dobel);
+    }
+
     if (hasZeroPrice) {
       warnings.push('Ada item dengan harga 0.');
     }
@@ -1229,6 +1234,116 @@
     return true;
   }
 
+  function rapikanPo(s) {
+    return String(s || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+  }
+
+  // Cari PO yang sama di folder Drive dan Riwayat. Nomor surat yang sama = dokumen ini sendiri.
+  function cariPoDobel(poNo, nomorSekarang) {
+    var po = rapikanPo(poNo);
+    if (state.jenis !== 'invoice' || po.length < 3 || !/\d/.test(po)) return '';
+
+    var nama = App.drive.fileTersimpan(state.entitas, 'invoice').map(function (f) { return f.name; });
+    App.storage.daftarRiwayat('').forEach(function (r) {
+      if (r.data && r.data.entitas === state.entitas && r.data.jenis === 'invoice') nama.push(r.fileName);
+    });
+
+    for (var i = 0; i < nama.length; i++) {
+      var bagian = String(nama[i]).replace(/\.(docx|pdf)$/i, '').split(' - ');
+      if (parseInt(bagian[0], 10) === nomorSekarang) continue;
+      for (var j = 2; j < bagian.length; j++) {
+        if (rapikanPo(bagian.slice(j).join(' - ')) === po) return nama[i];
+      }
+    }
+    return '';
+  }
+
+  async function konversiPdf(docx, kode) {
+    if (docx.blob.size > App.config.PDF_MAX_BYTES) {
+      throw new Error('Ukuran dokumen melebihi batas 3 MB untuk konversi PDF.');
+    }
+    var res = await fetch('/api/convert-pdf', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Access-Code': kode },
+      body: JSON.stringify({ fileName: docx.fileName, fileBase64: await blobToBase64(docx.blob) }),
+    });
+    if (res.ok) return res.blob();
+    var info = await res.json().catch(function () { return null; });
+    var err = new Error((info && info.error) || 'Gagal convert PDF (HTTP ' + res.status + ').');
+    err.aksesDitolak = res.status === 401 || res.status === 403;
+    throw err;
+  }
+
+  function mintaKodeDrive(pesan) {
+    state.pendingDrive = true;
+    openAccessModal(pesan);
+  }
+
+  async function simpanKeDrive() {
+    var tombol = document.getElementById('btnSimpanDrive');
+    var format = document.getElementById('formatDrive').value;
+    var snap = recalc();
+    if (snap.check.blockers.length > 0) {
+      setStatusEl(el.downloadStatus, snap.check.blockers[0], 'danger');
+      return;
+    }
+    if (!App.drive.isConnected()) {
+      setStatusEl(el.downloadStatus, 'Login dulu lewat tombol Drive di atas, lalu klik simpan lagi.', 'warning');
+      App.drive.login();
+      return;
+    }
+
+    var entitas = state.entitas;
+    var jenis = state.jenis;
+    var kode = App.storage.ambilKodeAkses();
+    if (format !== 'docx' && !kode) return mintaKodeDrive('');
+
+    tombol.disabled = true;
+    try {
+      setStatusEl(el.downloadStatus, 'Mengecek isi folder Drive...', '');
+      await App.drive.daftarNomor(entitas, jenis);
+      snap = recalc();
+      if (perluKonfirmasiPeringatan(snap)) return;
+
+      setStatusEl(el.downloadStatus, 'Membuat dokumen...', '');
+      var docx = await App.docx.buat(snap.data);
+      var antrean = [];
+      if (format !== 'pdf') antrean.push({ nama: docx.fileName, blob: docx.blob });
+      if (format !== 'docx') {
+        antrean.push({ nama: docx.fileName.replace(/\.docx$/i, '.pdf'), blob: await konversiPdf(docx, kode) });
+      }
+
+      var ada = App.drive.fileTersimpan(entitas, jenis);
+      antrean.forEach(function (item) {
+        item.lama = ada.filter(function (f) { return f.name === item.nama; })[0];
+      });
+      var bentrok = antrean.filter(function (item) { return item.lama; });
+      if (bentrok.length && !global.confirm('File ini sudah ada di Drive:\n' +
+          bentrok.map(function (i) { return i.nama; }).join('\n') + '\n\nTimpa?')) {
+        setStatusEl(el.downloadStatus, 'Dibatalkan, tidak ada yang diubah.', '');
+        return;
+      }
+
+      for (var i = 0; i < antrean.length; i++) {
+        var item = antrean[i];
+        setStatusEl(el.downloadStatus, 'Mengunggah ' + item.nama + '...', '');
+        await App.drive.upload(entitas, jenis, item.nama, item.blob, item.lama && item.lama.id);
+        recordSuccessfulDownload(snap.data, snap.hasil, item.nama);
+      }
+      await App.drive.daftarNomor(entitas, jenis).catch(function () {});
+      setStatusEl(el.downloadStatus, 'Tersimpan di Drive: ' +
+        antrean.map(function (i) { return i.nama; }).join(', '), 'ok');
+    } catch (err) {
+      if (err.aksesDitolak) {
+        App.storage.hapusKodeAkses();
+        mintaKodeDrive(err.message);
+      }
+      setStatusEl(el.downloadStatus, err.message || 'Gagal menyimpan ke Drive.', 'danger');
+    } finally {
+      tombol.disabled = false;
+    }
+  }
+
   async function handleDownloadDocx() {
     var snap = recalc();
     if (snap.check.blockers.length > 0) {
@@ -1263,6 +1378,7 @@
   function closeAccessModal() {
     el.accessModal.hidden = true;
     state.pendingPdfAfterAccess = false;
+    state.pendingDrive = false;
   }
 
   async function handleDownloadPdf(kodeOverride) {
@@ -1702,6 +1818,7 @@
     el.btnDownloadPdf.addEventListener('click', function () { handleDownloadPdf(''); });
 
     // Riwayat modal
+    document.getElementById('btnSimpanDrive').addEventListener('click', simpanKeDrive);
     el.btnRiwayat.addEventListener('click', openRiwayatModal);
     el.btnCloseRiwayat.addEventListener('click', closeRiwayatModal);
     el.riwayatModal.addEventListener('click', function (e) {
@@ -1735,8 +1852,11 @@
       }
       App.storage.simpanKodeAkses(kode);
       var lanjutPdf = state.pendingPdfAfterAccess;
+      var lanjutDrive = state.pendingDrive;
       closeAccessModal();
-      if (lanjutPdf) {
+      if (lanjutDrive) {
+        simpanKeDrive();
+      } else if (lanjutPdf) {
         handleDownloadPdf(kode);
       }
     });

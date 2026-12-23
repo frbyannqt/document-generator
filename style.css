@@ -1148,3 +1148,9 @@ textarea::placeholder {
     padding: 4px 0 0;
   }
 }
+.drive-save {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 10px;
+  margin-top: 10px;
+}

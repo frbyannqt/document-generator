@@ -3,8 +3,8 @@
 
   var App = global.App = global.App || {};
 
-  var CONSENT_FLAG_KEY = 'gdrive_consented_before';
-  var TOKEN_CACHE_KEY = 'gdrive_token_cache';
+  var CONSENT_FLAG_KEY = 'gdrive_consented_v2';
+  var TOKEN_CACHE_KEY = 'gdrive_token_v2';
   var TOKEN_SAFETY_MARGIN_MS = 2 * 60 * 1000;
   var NUMBER_PATTERN = /^(\d+)/;
   var MAX_GIS_RETRIES = 50;
@@ -15,6 +15,7 @@
   var tokenClient = null;
   var statusCallback = null;
   var initialized = false;
+  var cacheFile = {};
 
   function safeSessionGet(key) {
     try {
@@ -245,9 +246,10 @@
     var validExts = App.config.DRIVE_VALID_EXTENSIONS || ['docx', 'pdf'];
     var query = encodeURIComponent("'" + folderId + "' in parents and trashed = false");
     var baseUrl = 'https://www.googleapis.com/drive/v3/files?q=' + query +
-      '&fields=nextPageToken,files(name)&pageSize=1000';
+      '&fields=nextPageToken,files(id,name,webViewLink)&pageSize=1000';
 
     var numbers = [];
+    var daftar = [];
     var pageToken = null;
     var pageCount = 0;
 
@@ -284,6 +286,7 @@
         var ext = dotIdx !== -1 ? name.slice(dotIdx + 1).toLowerCase() : '';
         if (validExts.indexOf(ext) === -1) continue;
 
+        daftar.push({ id: files[i].id, name: name, link: files[i].webViewLink });
         var match = NUMBER_PATTERN.exec(name);
         if (match) {
           var num = parseInt(match[1], 10);
@@ -297,13 +300,47 @@
       pageCount++;
     } while (pageToken && pageCount < MAX_DRIVE_PAGES);
 
+    cacheFile[eKey + '/' + jKey] = daftar;
     return numbers;
+  }
+
+  function fileTersimpan(entitas, jenis) {
+    return cacheFile[entitas + '/' + jenis] || [];
+  }
+
+  // Buat file baru di folder mode ini, atau timpa isinya kalau idLama diisi
+  async function upload(entitas, jenis, nama, blob, idLama) {
+    var token = getActiveToken();
+    if (!token) throw new Error('Login Google Drive dulu (tombol Drive).');
+
+    var url = 'https://www.googleapis.com/upload/drive/v3/files';
+    var opsi = { method: 'PATCH', headers: { Authorization: 'Bearer ' + token }, body: blob };
+    if (idLama) {
+      url += '/' + encodeURIComponent(idLama) + '?uploadType=media&fields=webViewLink';
+    } else {
+      var form = new FormData();
+      var meta = { name: nama, parents: [App.config.FOLDER_IDS[entitas][jenis]] };
+      form.append('metadata', new Blob([JSON.stringify(meta)], { type: 'application/json' }));
+      form.append('file', blob);
+      url += '?uploadType=multipart&fields=webViewLink';
+      opsi.method = 'POST';
+      opsi.body = form;
+    }
+    var res = await fetch(url, opsi);
+    if (res.status === 401) {
+      clearToken();
+      throw new Error('Sesi Drive habis. Klik tombol Drive lalu coba lagi.');
+    }
+    if (!res.ok) throw new Error('Gagal upload ke Drive (HTTP ' + res.status + ').');
+    return res.json();
   }
 
   App.drive = {
     init: init,
     login: login,
     daftarNomor: daftarNomor,
+    fileTersimpan: fileTersimpan,
+    upload: upload,
     isConnected: isConnected,
   };
 })(window);

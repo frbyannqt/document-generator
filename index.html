@@ -266,6 +266,15 @@
           <button type="button" id="btnDownloadPdf" class="btn-secondary">Unduh PDF</button>
         </div>
 
+        <div class="drive-save">
+          <select id="formatDrive" class="select-compact" aria-label="Format yang disimpan ke Drive">
+            <option value="both">Word + PDF</option>
+            <option value="docx">Word saja</option>
+            <option value="pdf">PDF saja</option>
+          </select>
+          <button type="button" id="btnSimpanDrive" class="btn-secondary">Simpan ke Drive</button>
+        </div>
+
         <div id="downloadStatus" class="status-text status-block" role="status" aria-live="polite"></div>
         <div id="filenamePreview" class="filename-preview"></div>
       </div>

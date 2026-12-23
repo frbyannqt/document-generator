@@ -4,7 +4,7 @@
   var App = global.App = global.App || {};
 
   var GOOGLE_CLIENT_ID = '484128098878-mi51dupj424cvplvj87ffm7cpl7ff799.apps.googleusercontent.com';
-  var DRIVE_SCOPE = 'https://www.googleapis.com/auth/drive.readonly';
+  var DRIVE_SCOPE = 'https://www.googleapis.com/auth/drive';
 
   var FOLDER_IDS = {
     pt: {
