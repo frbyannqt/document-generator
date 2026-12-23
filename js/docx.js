@@ -413,7 +413,16 @@
     };
   }
 
+  function siapkanTemplate() {
+    ['pt', 'cv'].forEach(function (e) {
+      ['invoice', 'penawaran'].forEach(function (j) {
+        loadTemplate(App.config.getMode(e, j)).catch(function () {});
+      });
+    });
+  }
+
   App.docx = {
+    siapkanTemplate: siapkanTemplate,
     buat: buat,
     namaFile: namaFile,
     formatTanggalIndo: formatTanggalIndo,

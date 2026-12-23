@@ -1217,7 +1217,7 @@
     updateRiwayatBadge();
   }
 
-  function perluKonfirmasiPeringatan(snap) {
+  function perluKonfirmasiPeringatan(snap, tombolLanjut) {
     var w = snap.check.warnings;
     if (w.length === 0) {
       state.warnAckKey = '';
@@ -1228,7 +1228,7 @@
     state.warnAckKey = key;
     setStatusEl(
       el.downloadStatus,
-      'Ada ' + w.length + ' peringatan di "Perlu dicek". Klik unduh sekali lagi kalau tetap mau lanjut.',
+      'Ada ' + w.length + ' peringatan di "Perlu dicek". Klik ' + (tombolLanjut || 'unduh') + ' sekali lagi kalau tetap mau lanjut.',
       'warning'
     );
     return true;
@@ -1250,7 +1250,9 @@
 
     for (var i = 0; i < nama.length; i++) {
       var bagian = String(nama[i]).replace(/\.(docx|pdf)$/i, '').split(' - ');
-      if (parseInt(bagian[0], 10) === nomorSekarang) continue;
+      // Dokumen yang sama = nomor DAN klien sama
+      if (parseInt(bagian[0], 10) === nomorSekarang &&
+          rapikanPo(bagian[2]) === rapikanPo(el.namaClient.value)) continue;
       for (var j = 2; j < bagian.length; j++) {
         if (rapikanPo(bagian.slice(j).join(' - ')) === po) return nama[i];
       }
@@ -1258,7 +1260,11 @@
     return '';
   }
 
-  async function konversiPdf(docx, kode) {
+  var pdfTerakhir = { kunci: '', blob: null };
+
+  async function konversiPdf(docx, kode, data) {
+    var kunci = JSON.stringify(data);
+    if (pdfTerakhir.kunci === kunci) return pdfTerakhir.blob;
     if (docx.blob.size > App.config.PDF_MAX_BYTES) {
       throw new Error('Ukuran dokumen melebihi batas 3 MB untuk konversi PDF.');
     }
@@ -1267,7 +1273,11 @@
       headers: { 'Content-Type': 'application/json', 'X-Access-Code': kode },
       body: JSON.stringify({ fileName: docx.fileName, fileBase64: await blobToBase64(docx.blob) }),
     });
-    if (res.ok) return res.blob();
+    if (res.ok) {
+      var pdf = await res.blob();
+      pdfTerakhir = { kunci: kunci, blob: pdf };
+      return pdf;
+    }
     var info = await res.json().catch(function () { return null; });
     var err = new Error((info && info.error) || 'Gagal convert PDF (HTTP ' + res.status + ').');
     err.aksesDitolak = res.status === 401 || res.status === 403;
@@ -1303,14 +1313,14 @@
       setStatusEl(el.downloadStatus, 'Mengecek isi folder Drive...', '');
       await App.drive.daftarNomor(entitas, jenis);
       snap = recalc();
-      if (perluKonfirmasiPeringatan(snap)) return;
+      if (perluKonfirmasiPeringatan(snap, 'Simpan ke Drive')) return;
 
       setStatusEl(el.downloadStatus, 'Membuat dokumen...', '');
       var docx = await App.docx.buat(snap.data);
       var antrean = [];
       if (format !== 'pdf') antrean.push({ nama: docx.fileName, blob: docx.blob });
       if (format !== 'docx') {
-        antrean.push({ nama: docx.fileName.replace(/\.docx$/i, '.pdf'), blob: await konversiPdf(docx, kode) });
+        antrean.push({ nama: docx.fileName.replace(/\.docx$/i, '.pdf'), blob: await konversiPdf(docx, kode, snap.data) });
       }
 
       var ada = App.drive.fileTersimpan(entitas, jenis);
@@ -1402,38 +1412,17 @@
 
     try {
       var res = await App.docx.buat(snap.data);
-      if (res.blob.size > App.config.PDF_MAX_BYTES) {
-        throw new Error('Ukuran dokumen melebihi batas 3 MB untuk konversi PDF.');
-      }
-
-      var fileBase64 = await blobToBase64(res.blob);
-      var apiRes = await fetch('/api/convert-pdf', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'X-Access-Code': accessCode,
-        },
-        body: JSON.stringify({
-          fileName: res.fileName,
-          fileBase64: fileBase64,
-        }),
-      });
-
-      if (apiRes.status === 401 || apiRes.status === 403) {
-        var authErr = await apiRes.json().catch(function () { return null; });
+      var pdfBlob;
+      try {
+        pdfBlob = await konversiPdf(res, accessCode, snap.data);
+      } catch (err) {
+        if (!err.aksesDitolak) throw err;
         App.storage.hapusKodeAkses();
         state.pendingPdfAfterAccess = true;
         setStatusEl(el.downloadStatus, '', '');
-        openAccessModal((authErr && authErr.error) || 'Kode akses ditolak. Masukkan kode yang benar.');
+        openAccessModal(err.message);
         return;
       }
-
-      if (!apiRes.ok) {
-        var errJson = await apiRes.json().catch(function () { return null; });
-        throw new Error((errJson && errJson.error) || 'Gagal mengonversi ke PDF (HTTP ' + apiRes.status + ').');
-      }
-
-      var pdfBlob = await apiRes.blob();
       var pdfName = res.fileName.replace(/\.docx$/i, '.pdf');
       downloadBlob(pdfBlob, pdfName);
       recordSuccessfulDownload(snap.data, snap.hasil, pdfName);
@@ -1591,6 +1580,19 @@
           });
           actions.appendChild(btnInv);
         }
+
+        var btnHapus = document.createElement('button');
+        btnHapus.type = 'button';
+        btnHapus.className = 'btn-danger-outline btn-compact';
+        btnHapus.textContent = 'Hapus';
+        btnHapus.addEventListener('click', function () {
+          if (!global.confirm('Hapus dari Riwayat? File di Drive tidak ikut terhapus.')) return;
+          App.storage.hapusRiwayat(entry.id);
+          updateRiwayatBadge();
+          renderRiwayatList(query);
+          recalc();
+        });
+        actions.appendChild(btnHapus);
 
         card.appendChild(info);
         card.appendChild(actions);
@@ -1866,6 +1868,7 @@
 
   function init() {
     cacheElements();
+    App.docx.siapkanTemplate();
     applyTheme(App.storage.ambilTema());
     renderKeteranganChips();
     updateRiwayatBadge();

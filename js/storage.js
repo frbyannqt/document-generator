@@ -116,6 +116,14 @@
     return false;
   }
 
+  function kunciDokumen(d) {
+    return [d.entitas, d.jenis, d.nomor, normalizeClientKey(d.namaClient)].join('|');
+  }
+
+  function hapusRiwayat(id) {
+    writeRiwayatSafe(readRiwayatRaw().filter(function (e) { return e && e.id !== id; }));
+  }
+
   function tambahRiwayat(data, meta) {
     if (!isValidDocData(data)) return null;
     var salinan = cloneData(data);
@@ -140,7 +148,11 @@
       data: salinan,
     };
 
-    var list = readRiwayatRaw();
+    // Satu dokumen (entitas, jenis, nomor, klien) cukup satu entri
+    var kunci = kunciDokumen(salinan);
+    var list = readRiwayatRaw().filter(function (e) {
+      return !(e && e.data && kunciDokumen(e.data) === kunci);
+    });
     list.unshift(entry);
     writeRiwayatSafe(list);
     return cloneData(entry);
@@ -493,6 +505,7 @@
     hapusDraft: hapusDraft,
     tambahRiwayat: tambahRiwayat,
     daftarRiwayat: daftarRiwayat,
+    hapusRiwayat: hapusRiwayat,
     simpanKlien: simpanKlien,
     cariKlien: cariKlien,
     ekspor: ekspor,
